@@ -1,85 +1,118 @@
 const fs = require("fs");
+const multer = require("multer");
 const requestIp = require("request-ip");
 const ClaimTypes = require("../config/claimtypes");
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (error, req, res, next) => {
   const isJsonSyntaxError =
-    err instanceof SyntaxError && err.status === 400 && "body" in err;
-  const esRegistroPublico = req.registroPublico === true;
-  const esCarrito = req.carritoPrivado === true;
-  const esPedido = req.pedidoPrivado === true;
-  const esRateLimit = err.statusCode === 429 || err.status === 429;
-  const errorEntradaRegistro =
-    esRegistroPublico && err.status >= 400 && err.status < 500;
-  let statusCode = err.statusCode || 500;
-  if (isJsonSyntaxError || errorEntradaRegistro) statusCode = 400;
-  if (esRateLimit) statusCode = 429;
-  let mensaje = isJsonSyntaxError
-    ? "El cuerpo de la solicitud no contiene un JSON válido."
-    : "No se ha podido procesar la petición. Inténtelo nuevamente más tarde.";
-  const ip =
-    esRegistroPublico || esRateLimit ? req.ip : requestIp.getClientIp(req);
-  let email = "Anónimo";
-  if (req.decodedToken) email = req.decodedToken[ClaimTypes.Name];
+    error instanceof SyntaxError && error.status === 400 && "body" in error;
+  const isMulterError = error instanceof multer.MulterError;
+  const isFileSizeLimitError =
+    isMulterError && error.code === "LIMIT_FILE_SIZE";
+  const isPublicRegistration = req.registroPublico === true;
+  const isCartRequest = req.carritoPrivado === true;
+  const isOrderRequest = req.pedidoPrivado === true;
+  const isRateLimitError = error.statusCode === 429 || error.status === 429;
+  const isRegistrationInputError =
+    isPublicRegistration && error.status >= 400 && error.status < 500;
 
-  let detalleLog = err.message || mensaje;
-  if (esRegistroPublico) detalleLog = "Error en registro público.";
-  if (esCarrito && statusCode >= 500)
-    detalleLog = "Error al procesar el carrito.";
-  if (esPedido && statusCode >= 500)
-    detalleLog = "Error al confirmar el pedido.";
-  if (esRateLimit) detalleLog = "Límite de solicitudes alcanzado.";
+  let statusCode = error.statusCode || 500;
+  if (isJsonSyntaxError || isRegistrationInputError || isMulterError) {
+    statusCode = 400;
+  }
+  if (isFileSizeLimitError) {
+    statusCode = 413;
+  }
+  if (isRateLimitError) {
+    statusCode = 429;
+  }
+
+  let responseMessage = isJsonSyntaxError
+    ? "The request body does not contain valid JSON."
+    : "Unable to process the request. Please try again later.";
+
+  if (isFileSizeLimitError) {
+    responseMessage =
+      "The uploaded file exceeds the maximum allowed size of 2 MB.";
+  } else if (isMulterError) {
+    responseMessage = error.message || "Invalid file upload request.";
+  }
+
+  const clientIp =
+    isPublicRegistration || isRateLimitError
+      ? req.ip
+      : requestIp.getClientIp(req);
+  let userEmail = "Anonymous";
+  if (req.decodedToken) {
+    userEmail = req.decodedToken[ClaimTypes.Name];
+  }
+
+  let logDetail = error.message || responseMessage;
+  if (isPublicRegistration) logDetail = "Error in public registration.";
+  if (isCartRequest && statusCode >= 500)
+    logDetail = "Error processing the cart.";
+  if (isOrderRequest && statusCode >= 500)
+    logDetail = "Error confirming the order.";
+  if (isRateLimitError) logDetail = "Rate limit exceeded.";
+
   fs.appendFile(
     "log/log.txt",
-    new Date() + ` - ${statusCode} - ${ip} - ${email} - ${detalleLog}\n`,
-    (error) => {
-      if (error) console.error(error);
+    `${new Date()} - ${statusCode} - ${clientIp} - ${userEmail} - ${logDetail}\n`,
+    (logWriteError) => {
+      if (logWriteError) console.error(logWriteError);
     },
   );
 
-  if (esRateLimit) {
+  if (isRateLimitError) {
     return res.status(429).json({
-      mensaje: "Demasiadas solicitudes. Inténtelo más tarde.",
+      message: "Too many requests. Please try again later.",
     });
   }
 
-  if (esCarrito && statusCode >= 500) {
+  if (isCartRequest && statusCode >= 500) {
     return res.status(statusCode).json({
-      mensaje: "No se ha podido procesar el carrito. Inténtelo más tarde.",
+      message: "Unable to process the cart. Please try again later.",
     });
   }
 
-  if (esPedido && statusCode >= 500) {
+  if (isOrderRequest && statusCode >= 500) {
     return res.status(statusCode).json({
-      mensaje: "No se ha podido confirmar el pedido. Inténtelo más tarde.",
+      message: "Unable to confirm the order. Please try again later.",
     });
   }
 
-  if (esRegistroPublico) {
-    const mensajes = {
-      400: "La solicitud de registro no es válida.",
-      409: "El correo electrónico ya está registrado.",
-      503: "El registro no está disponible. Inténtelo más tarde.",
+  if (isPublicRegistration) {
+    const registrationErrorMessages = {
+      400: "The registration request is not valid.",
+      409: "The email address is already registered.",
+      503: "Registration is currently unavailable. Please try again later.",
     };
     return res.status(statusCode).json({
-      mensaje:
-        mensajes[statusCode] ||
-        "No se ha podido completar el registro. Inténtelo más tarde.",
+      message:
+        registrationErrorMessages[statusCode] ||
+        "Unable to complete registration. Please try again later.",
     });
   }
 
   if (statusCode >= 400 && statusCode < 500) {
-    mensaje = isJsonSyntaxError ? mensaje : err.message || mensaje;
-    return res.status(statusCode).json({ status: statusCode, mensaje });
+    if (!isJsonSyntaxError && !isMulterError) {
+      responseMessage = error.message || responseMessage;
+    }
+    return res.status(statusCode).json({
+      status: statusCode,
+      message: responseMessage,
+    });
   }
 
   if (process.env.NODE_ENV === "development") {
-    mensaje = err.message || mensaje;
-    res
-      .status(statusCode)
-      .json({ status: statusCode, mensaje, stack: err.stack });
+    responseMessage = error.message || responseMessage;
+    res.status(statusCode).json({
+      status: statusCode,
+      message: responseMessage,
+      stack: error.stack,
+    });
   } else {
-    res.status(statusCode).send({ mensaje });
+    res.status(statusCode).send({ message: responseMessage });
   }
 };
 
