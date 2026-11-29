@@ -5,6 +5,7 @@ const {
   pedido,
   pedidodetalle,
   sequelize,
+  usuario,
 } = require("../models");
 const { MAX_CANTIDAD } = require("../config/carrito");
 const { bloquearPropietario } = require("../services/carrito.service");
@@ -106,6 +107,64 @@ self.create = async function (req, res, next) {
       };
     });
     res.status(201).json(resultado);
+  } catch (error) {
+    next(error);
+  }
+};
+
+self.getAll = async function (req, res, next) {
+  try {
+    const orders = await pedido.findAll({
+      attributes: ["id", "total", "estado", "createdAt"],
+      include: [
+        {
+          model: usuario,
+          attributes: ["nombre", "email"],
+        },
+        {
+          model: pedidodetalle,
+          as: "items",
+          attributes: [
+            "productoid",
+            "cantidad",
+            "preciounitario",
+            "subtotal",
+          ],
+          include: [
+            {
+              model: producto,
+              attributes: ["id", "titulo"],
+            },
+          ],
+        },
+      ],
+      order: [
+        ["createdAt", "DESC"],
+        ["id", "DESC"],
+      ],
+    });
+
+    const formattedOrders = orders.map((order) => ({
+      pedidoId: order.id,
+      fecha: order.createdAt,
+      estado: order.estado,
+      total: order.total,
+      usuario: order.usuario
+        ? {
+            nombre: order.usuario.nombre,
+            email: order.usuario.email,
+          }
+        : null,
+      items: (order.items || []).map((orderItem) => ({
+        productoId: orderItem.productoid,
+        titulo: orderItem.producto ? orderItem.producto.titulo : null,
+        cantidad: orderItem.cantidad,
+        precioUnitario: orderItem.preciounitario,
+        subtotal: orderItem.subtotal,
+      })),
+    }));
+
+    res.status(200).json(formattedOrders);
   } catch (error) {
     next(error);
   }

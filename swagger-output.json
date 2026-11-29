@@ -21,6 +21,39 @@
         }
       }
     },
+    "/api/registro/": {
+      "post": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "nombre": {
+                  "example": "any"
+                },
+                "email": {
+                  "example": "any"
+                },
+                "password": {
+                  "example": "any"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      }
+    },
     "/api/categorias/": {
       "get": {
         "description": "",
@@ -592,7 +625,7 @@
     },
     "/api/auth/": {
       "post": {
-        "description": "Login con límite predeterminado de 30 solicitudes por IP cada 15 minutos. Configurable mediante LOGIN_RATE_LIMIT_MAX y LOGIN_RATE_LIMIT_WINDOW_MS. El límite solo aplica a este POST, usa req.ip y no comparte contadores con registro ni con otros procesos.",
+        "description": "",
         "parameters": [
           {
             "name": "body",
@@ -619,25 +652,6 @@
           },
           "401": {
             "description": "Unauthorized"
-          },
-          "429": {
-            "description": "Límite por IP o capacidad del limitador alcanzados. Los contadores son independientes por endpoint y por proceso.",
-            "headers": {
-              "Retry-After": {
-                "type": "integer",
-                "description": "Segundos antes de volver a intentar.",
-                "minimum": 1
-              }
-            },
-            "schema": {
-              "type": "object",
-              "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "Demasiadas solicitudes. Inténtelo más tarde."
-                }
-              }
-            }
           }
         }
       }
@@ -662,195 +676,137 @@
         }
       }
     },
-    "/api/registro/": {
+    "/api/carrito/": {
+      "get": {
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      }
+    },
+    "/api/carrito/items": {
       "post": {
-        "tags": [
-          "Registro"
-        ],
-        "summary": "Registrar un cliente sin JWT",
-        "description": "Solo acepta nombre, email y password. Recorta espacios exteriores y convierte el correo a minúsculas. Rechaza cualquier campo adicional, incluidos rol, rolid, id, passwordhash y protegido. Máximo predeterminado de 20 solicitudes por IP cada 15 minutos, configurable mediante REGISTRO_RATE_LIMIT_MAX y REGISTRO_RATE_LIMIT_WINDOW_MS, y cuerpos de 8 KiB. El limitador usa req.ip sin activar trust proxy y sus contadores son independientes de login y de otros procesos. Usuario y evento de bitácora se guardan en una misma transacción: si falla alguna escritura, ambas se revierten.",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
+        "description": "",
         "parameters": [
           {
             "name": "body",
             "in": "body",
-            "required": true,
             "schema": {
               "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "nombre",
-                "email",
-                "password"
-              ],
               "properties": {
-                "nombre": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 255,
-                  "example": "Ana López"
+                "productoId": {
+                  "example": "any"
                 },
-                "email": {
-                  "type": "string",
-                  "format": "email",
-                  "maxLength": 255,
-                  "example": "ana@example.com"
-                },
-                "password": {
-                  "type": "string",
-                  "format": "password",
-                  "minLength": 8,
-                  "maxLength": 72,
-                  "description": "Política B3: mayúsculas, minúsculas, números y símbolos. Máximo 72 bytes UTF-8 para evitar truncamiento de bcrypt.",
-                  "example": "RegistroSeguro!2026"
+                "cantidad": {
+                  "example": "any"
                 }
               }
             }
           }
         ],
         "responses": {
+          "200": {
+            "description": "OK"
+          },
           "201": {
-            "description": "Cliente y evento de bitácora creados atómicamente. UUID del servidor, rol Usuario y contraseña almacenada como hash bcrypt. No inicia sesión.",
-            "schema": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "id",
-                "nombre",
-                "email",
-                "rol"
-              ],
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid",
-                  "example": "aa1cd07b-388c-42e7-b188-fc51b1c0065e"
-                },
-                "nombre": {
-                  "type": "string",
-                  "example": "Ana López"
-                },
-                "email": {
-                  "type": "string",
-                  "format": "email",
-                  "example": "ana@example.com"
-                },
-                "rol": {
-                  "type": "string",
-                  "enum": [
-                    "Usuario"
-                  ],
-                  "example": "Usuario"
-                }
-              }
-            }
+            "description": "Created"
           },
           "400": {
-            "description": "Campos ausentes, tipos, formatos o longitudes inválidos, campos no permitidos, JSON malformado o cuerpo excesivo. Los errores de validación no incluyen los valores enviados.",
-            "schema": {
-              "type": "object",
-              "required": [
-                "mensaje"
-              ],
-              "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "Solo se permiten los campos nombre, email y password."
-                },
-                "errores": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "type": {
-                        "type": "string"
-                      },
-                      "msg": {
-                        "type": "string"
-                      },
-                      "path": {
-                        "type": "string"
-                      },
-                      "location": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
+            "description": "Bad Request"
+          }
+        }
+      }
+    },
+    "/api/carrito/items/{productoId}": {
+      "put": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "productoId",
+            "in": "path",
+            "required": true,
+            "type": "string"
           },
-          "409": {
-            "description": "Correo duplicado, incluso ante registros concurrentes.",
+          {
+            "name": "body",
+            "in": "body",
             "schema": {
               "type": "object",
               "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "El correo electrónico ya está registrado."
+                "cantidad": {
+                  "example": "any"
                 }
-              },
-              "xml": {
-                "name": "main"
-              }
-            }
-          },
-          "429": {
-            "description": "Límite por IP o capacidad del limitador alcanzados. Los contadores son independientes por endpoint y por proceso.",
-            "headers": {
-              "Retry-After": {
-                "type": "integer",
-                "description": "Segundos antes de volver a intentar.",
-                "minimum": 1
-              }
-            },
-            "schema": {
-              "type": "object",
-              "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "Demasiadas solicitudes. Inténtelo más tarde."
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Error interno sin datos sensibles ni trazas, incluso en desarrollo.",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "No se ha podido completar el registro. Inténtelo más tarde."
-                }
-              },
-              "xml": {
-                "name": "main"
-              }
-            }
-          },
-          "503": {
-            "description": "Registro temporalmente no disponible.",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "mensaje": {
-                  "type": "string",
-                  "example": "El registro no está disponible. Inténtelo más tarde."
-                }
-              },
-              "xml": {
-                "name": "main"
               }
             }
           }
-        },
-        "security": []
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      },
+      "delete": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "productoId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
+      }
+    },
+    "/api/pedidos/": {
+      "get": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "description": "",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "Bad Request"
+          }
+        }
       }
     },
     "/api/archivos/": {
@@ -891,6 +847,9 @@
     "/api/archivos/{id}": {
       "get": {
         "description": "",
+        "produces": [
+          "nosniff"
+        ],
         "parameters": [
           {
             "name": "id",
@@ -1008,792 +967,6 @@
         "responses": {
           "200": {
             "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/carrito/": {
-      "get": {
-        "tags": [
-          "Carrito"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "security": [
-          {
-            "BearerJWT": []
-          }
-        ],
-        "summary": "Consultar el carrito propio",
-        "description": "No acepta query ni campos en el cuerpo. Sin carrito devuelve {\"items\":[],\"subtotal\":\"0.00\"}, sin crear una cabecera. Precios actuales de BD e importes calculados exactamente por el servidor; no incluye identificadores del propietario ni de carritos ajenos.",
-        "responses": {
-          "200": {
-            "description": "Artículos y subtotal del carrito propio.",
-            "schema": {
-              "$ref": "#/definitions/Carrito"
-            },
-            "examples": {
-              "application/json": {
-                "items": [
-                  {
-                    "productoId": 1,
-                    "titulo": "Producto de ejemplo",
-                    "archivoid": null,
-                    "cantidad": 2,
-                    "precioUnitario": "19.90",
-                    "subtotal": "39.80"
-                  }
-                ],
-                "subtotal": "39.80"
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada inválida: cantidades fuera de 1..999, IDs inválidos, campos adicionales o parámetros de consulta. No se aceptan propietario, carrito ni importes del cliente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "La cantidad es obligatoria y debe ser un entero entre 1 y 999."
-              }
-            }
-          },
-          "401": {
-            "description": "JWT ausente o inválido, o usuario propietario inexistente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "403": {
-            "description": "Rol distinto de Usuario o Administrador.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "500": {
-            "description": "Error interno sin detalles SQL ni trazas. Si falla una escritura o su bitácora, la transacción se revierte.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "No se ha podido procesar el carrito. Inténtelo más tarde."
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/carrito/items": {
-      "post": {
-        "tags": [
-          "Carrito"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "security": [
-          {
-            "BearerJWT": []
-          }
-        ],
-        "consumes": [
-          "application/json"
-        ],
-        "summary": "Agregar o acumular un producto",
-        "description": "Solo acepta productoId y cantidad. Crea el carrito al agregar el primer producto. Serializa las escrituras del propietario con bloqueo transaccional, sin duplicar artículos ni perder cantidades. La cantidad acumulada no puede superar 999.",
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CarritoAgregar"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Artículo existente: cantidad acumulada.",
-            "schema": {
-              "$ref": "#/definitions/CarritoResultado"
-            },
-            "examples": {
-              "application/json": {
-                "productoId": 1,
-                "cantidad": 5
-              }
-            }
-          },
-          "201": {
-            "description": "Artículo nuevo agregado.",
-            "schema": {
-              "$ref": "#/definitions/CarritoResultado"
-            },
-            "examples": {
-              "application/json": {
-                "productoId": 1,
-                "cantidad": 2
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada inválida: cantidades fuera de 1..999, IDs inválidos, campos adicionales o parámetros de consulta. No se aceptan propietario, carrito ni importes del cliente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "La cantidad es obligatoria y debe ser un entero entre 1 y 999."
-              }
-            }
-          },
-          "401": {
-            "description": "JWT ausente o inválido, o usuario propietario inexistente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "403": {
-            "description": "Rol distinto de Usuario o Administrador.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "404": {
-            "description": "El producto no existe.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "409": {
-            "description": "La cantidad acumulada excedería 999; no se modifica el carrito.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "status": 409,
-                "mensaje": "La cantidad acumulada no puede exceder 999."
-              }
-            }
-          },
-          "500": {
-            "description": "Error interno sin detalles SQL ni trazas. Si falla una escritura o su bitácora, la transacción se revierte.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "No se ha podido procesar el carrito. Inténtelo más tarde."
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/carrito/items/{productoId}": {
-      "put": {
-        "tags": [
-          "Carrito"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "security": [
-          {
-            "BearerJWT": []
-          }
-        ],
-        "consumes": [
-          "application/json"
-        ],
-        "summary": "Establecer la cantidad de un artículo propio",
-        "description": "Solo acepta cantidad. Establece el valor recibido, sin sumarlo. Un artículo que solo existe en otro carrito devuelve 404.",
-        "parameters": [
-          {
-            "name": "productoId",
-            "in": "path",
-            "required": true,
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 2147483647,
-            "description": "Producto dentro del carrito del usuario autenticado."
-          },
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CarritoCantidad"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Cantidad actualizada, sin cuerpo de respuesta."
-          },
-          "400": {
-            "description": "Entrada inválida: cantidades fuera de 1..999, IDs inválidos, campos adicionales o parámetros de consulta. No se aceptan propietario, carrito ni importes del cliente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "La cantidad es obligatoria y debe ser un entero entre 1 y 999."
-              }
-            }
-          },
-          "401": {
-            "description": "JWT ausente o inválido, o usuario propietario inexistente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "403": {
-            "description": "Rol distinto de Usuario o Administrador.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "404": {
-            "description": "El artículo no está en el carrito propio.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "500": {
-            "description": "Error interno sin detalles SQL ni trazas. Si falla una escritura o su bitácora, la transacción se revierte.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "No se ha podido procesar el carrito. Inténtelo más tarde."
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Carrito"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "security": [
-          {
-            "BearerJWT": []
-          }
-        ],
-        "summary": "Eliminar un artículo propio",
-        "description": "No acepta query ni campos en el cuerpo. Solo afecta al carrito autenticado.",
-        "parameters": [
-          {
-            "name": "productoId",
-            "in": "path",
-            "required": true,
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 2147483647,
-            "description": "Producto dentro del carrito del usuario autenticado."
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Artículo eliminado, sin cuerpo de respuesta."
-          },
-          "400": {
-            "description": "Entrada inválida: cantidades fuera de 1..999, IDs inválidos, campos adicionales o parámetros de consulta. No se aceptan propietario, carrito ni importes del cliente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "La cantidad es obligatoria y debe ser un entero entre 1 y 999."
-              }
-            }
-          },
-          "401": {
-            "description": "JWT ausente o inválido, o usuario propietario inexistente.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "403": {
-            "description": "Rol distinto de Usuario o Administrador.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "404": {
-            "description": "El artículo no está en el carrito propio.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            }
-          },
-          "500": {
-            "description": "Error interno sin detalles SQL ni trazas. Si falla una escritura o su bitácora, la transacción se revierte.",
-            "schema": {
-              "$ref": "#/definitions/CarritoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "No se ha podido procesar el carrito. Inténtelo más tarde."
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pedidos/": {
-      "post": {
-        "tags": [
-          "Pedidos"
-        ],
-        "summary": "Confirmar el carrito propio y generar un pedido",
-        "description": "Requiere Usuario o Administrador. El comprador se obtiene exclusivamente del sub del JWT. Se envía sin cuerpo o con {}: no acepta query, usuarioId, carritoId, items, estado ni importes. Lee cantidades del carrito y precios actuales de BD; guarda una instantánea de cantidades e importes. Pedido, detalles, vaciado del carrito y bitácora comparten una transacción. El mismo bloqueo de propietario que B6 serializa confirmaciones y cambios del carrito: las solicitudes simultáneas sobre el mismo carrito no generan pedidos duplicados; tras confirmar, otro intento sin nuevos artículos devuelve 409. No procesa pagos, envíos ni inventario.",
-        "security": [
-          {
-            "BearerJWT": []
-          }
-        ],
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": false,
-            "description": "Omitir el cuerpo o enviar un objeto vacío.",
-            "schema": {
-              "type": "object",
-              "maxProperties": 0,
-              "additionalProperties": false,
-              "example": {}
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Pedido confirmado y carrito vaciado después de completar la transacción.",
-            "schema": {
-              "$ref": "#/definitions/PedidoConfirmado"
-            },
-            "examples": {
-              "application/json": {
-                "pedidoId": 1,
-                "fecha": "2026-11-18T18:00:00.000Z",
-                "estado": "Confirmado",
-                "total": "40.32",
-                "items": [
-                  {
-                    "productoId": 1,
-                    "titulo": "Producto de ejemplo",
-                    "cantidad": 2,
-                    "precioUnitario": "20.01",
-                    "subtotal": "40.02"
-                  },
-                  {
-                    "productoId": 2,
-                    "titulo": "Otro producto",
-                    "cantidad": 3,
-                    "precioUnitario": "0.10",
-                    "subtotal": "0.30"
-                  }
-                ]
-              }
-            }
-          },
-          "400": {
-            "description": "Campos o parámetros no permitidos, cuerpo inválido o JSON malformado. La validación no devuelve valores enviados por el cliente.",
-            "schema": {
-              "$ref": "#/definitions/PedidoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "La confirmación no acepta campos en el cuerpo."
-              }
-            }
-          },
-          "401": {
-            "description": "JWT ausente, inválido o comprador inexistente.",
-            "schema": {
-              "$ref": "#/definitions/PedidoError"
-            }
-          },
-          "403": {
-            "description": "Rol distinto de Usuario o Administrador.",
-            "schema": {
-              "$ref": "#/definitions/PedidoError"
-            }
-          },
-          "409": {
-            "description": "Carrito vacío, productos no disponibles o cantidades/precios del carrito no válidos. No se crea el pedido ni se vacía el carrito.",
-            "schema": {
-              "$ref": "#/definitions/PedidoError"
-            },
-            "examples": {
-              "application/json": {
-                "status": 409,
-                "mensaje": "El carrito está vacío."
-              }
-            }
-          },
-          "500": {
-            "description": "Error interno sin SQL ni trazas, también en desarrollo. Todas las escrituras se revierten y el carrito conserva sus artículos.",
-            "schema": {
-              "$ref": "#/definitions/PedidoError"
-            },
-            "examples": {
-              "application/json": {
-                "mensaje": "No se ha podido confirmar el pedido. Inténtelo más tarde."
-              }
-            }
-          }
-        }
-      }
-    }
-  },
-  "securityDefinitions": {
-    "BearerJWT": {
-      "type": "apiKey",
-      "name": "Authorization",
-      "in": "header",
-      "description": "JWT válido con el formato Bearer <token>. Roles Usuario o Administrador; propietario obtenido exclusivamente del claim sub."
-    }
-  },
-  "definitions": {
-    "CarritoItem": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "productoId",
-        "titulo",
-        "archivoid",
-        "cantidad",
-        "precioUnitario",
-        "subtotal"
-      ],
-      "properties": {
-        "productoId": {
-          "type": "integer",
-          "format": "int32",
-          "minimum": 1,
-          "maximum": 2147483647,
-          "example": 1
-        },
-        "titulo": {
-          "type": "string"
-        },
-        "archivoid": {
-          "type": "integer",
-          "x-nullable": true
-        },
-        "cantidad": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999,
-          "example": 2
-        },
-        "precioUnitario": {
-          "type": "string",
-          "pattern": "^-?\\d+\\.\\d{2}$",
-          "example": "19.90",
-          "description": "Importe decimal exacto con dos decimales, calculado por el servidor a partir del precio actual de la BD."
-        },
-        "subtotal": {
-          "type": "string",
-          "pattern": "^-?\\d+\\.\\d{2}$",
-          "example": "39.80",
-          "description": "Importe decimal exacto con dos decimales, calculado por el servidor a partir del precio actual de la BD."
-        }
-      }
-    },
-    "Carrito": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "items",
-        "subtotal"
-      ],
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/CarritoItem"
-          }
-        },
-        "subtotal": {
-          "type": "string",
-          "pattern": "^-?\\d+\\.\\d{2}$",
-          "example": "39.80",
-          "description": "Importe decimal exacto con dos decimales, calculado por el servidor a partir del precio actual de la BD."
-        }
-      },
-      "example": {
-        "items": [
-          {
-            "productoId": 1,
-            "titulo": "Producto de ejemplo",
-            "archivoid": null,
-            "cantidad": 2,
-            "precioUnitario": "19.90",
-            "subtotal": "39.80"
-          }
-        ],
-        "subtotal": "39.80"
-      }
-    },
-    "CarritoAgregar": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "productoId",
-        "cantidad"
-      ],
-      "properties": {
-        "productoId": {
-          "type": "integer",
-          "format": "int32",
-          "minimum": 1,
-          "maximum": 2147483647,
-          "example": 1
-        },
-        "cantidad": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999,
-          "example": 2
-        }
-      },
-      "example": {
-        "productoId": 1,
-        "cantidad": 2
-      }
-    },
-    "CarritoCantidad": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "cantidad"
-      ],
-      "properties": {
-        "cantidad": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999,
-          "example": 2
-        }
-      },
-      "example": {
-        "cantidad": 4
-      }
-    },
-    "CarritoResultado": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "productoId",
-        "cantidad"
-      ],
-      "properties": {
-        "productoId": {
-          "type": "integer",
-          "format": "int32",
-          "minimum": 1,
-          "maximum": 2147483647,
-          "example": 1
-        },
-        "cantidad": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999,
-          "example": 2
-        }
-      },
-      "example": {
-        "productoId": 1,
-        "cantidad": 2
-      }
-    },
-    "CarritoError": {
-      "type": "object",
-      "required": [
-        "mensaje"
-      ],
-      "properties": {
-        "mensaje": {
-          "type": "string"
-        },
-        "status": {
-          "type": "integer"
-        },
-        "errores": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string"
-              },
-              "msg": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "location": {
-                "type": "string"
-              }
-            }
-          }
-        }
-      }
-    },
-    "PedidoResumenItem": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "productoId",
-        "titulo",
-        "cantidad",
-        "precioUnitario",
-        "subtotal"
-      ],
-      "properties": {
-        "productoId": {
-          "type": "integer",
-          "format": "int32",
-          "minimum": 1
-        },
-        "titulo": {
-          "type": "string"
-        },
-        "cantidad": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 999
-        },
-        "precioUnitario": {
-          "type": "string",
-          "pattern": "^\\d+\\.\\d{2}$",
-          "example": "20.01",
-          "description": "Importe exacto con dos decimales, calculado en centavos enteros y persistido como DECIMAL."
-        },
-        "subtotal": {
-          "type": "string",
-          "pattern": "^\\d+\\.\\d{2}$",
-          "example": "40.02",
-          "description": "Importe exacto con dos decimales, calculado en centavos enteros y persistido como DECIMAL."
-        }
-      }
-    },
-    "PedidoConfirmado": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "pedidoId",
-        "fecha",
-        "estado",
-        "total",
-        "items"
-      ],
-      "properties": {
-        "pedidoId": {
-          "type": "integer",
-          "format": "int32",
-          "minimum": 1,
-          "example": 1
-        },
-        "fecha": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Fecha de creación en formato ISO 8601."
-        },
-        "estado": {
-          "type": "string",
-          "enum": [
-            "Confirmado"
-          ],
-          "example": "Confirmado"
-        },
-        "total": {
-          "type": "string",
-          "pattern": "^\\d+\\.\\d{2}$",
-          "example": "40.32",
-          "description": "Importe exacto con dos decimales, calculado en centavos enteros y persistido como DECIMAL."
-        },
-        "items": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/definitions/PedidoResumenItem"
-          }
-        }
-      },
-      "example": {
-        "pedidoId": 1,
-        "fecha": "2026-11-18T18:00:00.000Z",
-        "estado": "Confirmado",
-        "total": "40.32",
-        "items": [
-          {
-            "productoId": 1,
-            "titulo": "Producto de ejemplo",
-            "cantidad": 2,
-            "precioUnitario": "20.01",
-            "subtotal": "40.02"
-          },
-          {
-            "productoId": 2,
-            "titulo": "Otro producto",
-            "cantidad": 3,
-            "precioUnitario": "0.10",
-            "subtotal": "0.30"
-          }
-        ]
-      }
-    },
-    "PedidoError": {
-      "type": "object",
-      "required": [
-        "mensaje"
-      ],
-      "properties": {
-        "mensaje": {
-          "type": "string"
-        },
-        "status": {
-          "type": "integer"
-        },
-        "errores": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string"
-              },
-              "msg": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "location": {
-                "type": "string"
-              }
-            }
           }
         }
       }
