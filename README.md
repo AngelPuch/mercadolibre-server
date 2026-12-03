@@ -143,14 +143,26 @@ sudo ufw status verbose
 
 ### 3. Configuración de `VM-Backend` (`<IP_BACKEND>`)
 
-#### 3.1 Crear `.env` de producción
+#### 3.1 Copiar la CA de MySQL desde `VM-BD` y crear `.env` de producción
 
-```bash
-cd ~/mercadolibre-server
-openssl rand -hex 32
-cp .env.example .env
-nano .env
-```
+Para cifrar la conexión entre `VM-Backend` y `VM-BD` con TLS (manteniendo `caching_sha2_password` en MySQL 8):
+
+1. En **`VM-BD`**, imprime el certificado público CA generado automáticamente por MySQL:
+   ```bash
+   sudo cat /var/lib/mysql/ca.pem
+   ```
+2. En **`VM-Backend`**, guarda ese bloque (`-----BEGIN CERTIFICATE-----` hasta `-----END CERTIFICATE-----`) en `~/mercadolibre-server/mysql-ca.pem`:
+   ```bash
+   cd ~/mercadolibre-server
+   nano mysql-ca.pem
+   chmod 600 mysql-ca.pem
+   ```
+3. Genera `JWT_SECRET` y crea `.env`:
+   ```bash
+   openssl rand -hex 32
+   cp .env.example .env
+   nano .env
+   ```
 
 Configura el archivo `.env` (descomentando las variables de producción, pegando la salida de `openssl rand -hex 32` en `JWT_SECRET` y colocando tus valores reales):
 
@@ -166,6 +178,7 @@ DB_PORT=3306
 DB_DATABASE=mercadolibre
 DB_USER=<TU_USUARIO_BD>
 DB_PASSWORD=<TU_PASSWORD_BD>
+DB_SSL_CA=./mysql-ca.pem
 
 FILES_IN_BD=true
 JWT_SECRET=<SECRETO_GENERADO_CON_OPENSSL>
