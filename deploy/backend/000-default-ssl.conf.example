@@ -1,0 +1,21 @@
+<VirtualHost *:443>
+    ServerName IP_BACKEND
+    DocumentRoot /var/www/html
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+
+    <IfModule mod_headers.c>
+        RequestHeader set X-Forwarded-Proto "https"
+        RequestHeader set X-Forwarded-Port "443"
+    </IfModule>
+
+    <Location />
+        ProxyPass http://127.0.0.1:3000/
+        ProxyPassReverse http://127.0.0.1:3000/
+    </Location>
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/apache-selfsigned.crt
+    SSLCertificateKeyFile /etc/ssl/private/apache-selfsigned.key
+</VirtualHost>

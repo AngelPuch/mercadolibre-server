@@ -6,8 +6,19 @@ app.disable("x-powered-by");
 
 dotenv.config();
 
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", process.env.TRUST_PROXY);
+}
+
+const defaultOrigins = ["http://localhost:8080", "http://localhost:8081"];
+const allowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  : defaultOrigins;
+
 const corsOptions = {
-  origin: ["http://localhost:8080", "http://localhost:8081"],
+  origin: allowedOrigins,
   methods: "GET,PUT,POST,DELETE",
   exposedHeaders: ["Set-Authorization", "Retry-After"],
 };
@@ -20,7 +31,14 @@ app.use(express.urlencoded({ extended: false }));
 
 const swaggerUi = require("swagger-ui-express");
 const swaggerFile = require("./swagger-output.json");
-app.use("/swagger", swaggerUi.serve, swaggerUi.setup(swaggerFile));
+app.use("/swagger", swaggerUi.serve, (req, res, next) => {
+  const dynamicSwagger = {
+    ...swaggerFile,
+    host: req.get("host"),
+    schemes: [req.protocol],
+  };
+  swaggerUi.setup(dynamicSwagger)(req, res, next);
+});
 
 app.use(require("./middlewares/bitacora.middleware"));
 
@@ -38,8 +56,19 @@ app.get("/*splat", (req, res) => res.status(404).send("Recurso no encontrado"));
 const errorhandler = require("./middlewares/errorhandler.middleware");
 app.use(errorhandler);
 
-app.listen(process.env.SERVER_PORT, () => {
+const serverPort = Number(process.env.SERVER_PORT) || 3000;
+const serverHost =
+  process.env.SERVER_HOST ||
+  (process.env.NODE_ENV === "production" ? "127.0.0.1" : undefined);
+
+const onListen = () => {
   console.log(
-    `Aplicación de ejemplo escuchando en el puerto ${process.env.SERVER_PORT}`,
+    `Aplicación de ejemplo escuchando en ${serverHost || "0.0.0.0"}:${serverPort}`,
   );
-});
+};
+
+if (serverHost) {
+  app.listen(serverPort, serverHost, onListen);
+} else {
+  app.listen(serverPort, onListen);
+}
