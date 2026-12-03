@@ -115,3 +115,6 @@ Vagrantfile
 .vagrant/
 
 uploads/
+
+# Certificados TLS locales (ej. mysql-ca.pem)
+*.pem

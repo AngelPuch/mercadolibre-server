@@ -1,3 +1,25 @@
+const fs = require("fs");
+const path = require("path");
+
+const getProductionDialectOptions = () => {
+  if (process.env.NODE_ENV !== "production") {
+    return undefined;
+  }
+
+  const caPath = process.env.DB_SSL_CA;
+  if (!caPath || !caPath.trim()) {
+    return undefined;
+  }
+
+  const resolvedCaPath = path.resolve(caPath.trim());
+  return {
+    ssl: {
+      ca: fs.readFileSync(resolvedCaPath),
+      rejectUnauthorized: true,
+    },
+  };
+};
+
 module.exports = {
   development: {
     username: process.env.DB_USER,
@@ -22,6 +44,7 @@ module.exports = {
     host: process.env.DB_HOST,
     port: process.env.DB_PORT || 3306,
     dialect: "mysql",
+    dialectOptions: getProductionDialectOptions(),
     logging: false,
   },
 };
