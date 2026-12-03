@@ -18,14 +18,33 @@
     "express-validator": "^7.3.2",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.26.1",
     "request-ip": "^3.3.0",
     "sequelize": "^6.37.8",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "jest": "^30.5.2",
-    "nodemon": "^3.1.11",
+    "nodemon": "^3.1.14",
     "swagger-autogen": "^2.23.7"
+  },
+  "overrides": {
+    "uuid": "^11.1.1",
+    "@jest/reporters": {
+      "glob": "^14.0.7"
+    },
+    "jest-config": {
+      "glob": "^14.0.7"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.7"
+    },
+    "test-exclude": {
+      "glob": "^14.0.7",
+      "minimatch": "^11.0.10"
+    },
+    "nodemon": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
