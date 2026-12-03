@@ -1,21 +1,6 @@
-const { producto, categoria, archivo, sequelize, Sequelize } = require("../models");
+const { producto, categoria, archivo, Sequelize } = require("../models");
 const Op = Sequelize.Op;
 const self = {};
-
-const extraerIdsCategorias = (categoriasInput) => {
-  if (!Array.isArray(categoriasInput)) return null;
-  return [
-    ...new Set(
-      categoriasInput.map((item) =>
-        Number(
-          typeof item === "object" && item !== null
-            ? (item.categoriaId ?? item.categoriaid ?? item.id)
-            : item,
-        ),
-      ),
-    ),
-  ];
-};
 
 self.getAll = async function (req, res, next) {
   try {
@@ -86,35 +71,13 @@ self.create = async function (req, res, next) {
       }
     }
 
-    let categoriasEncontradas = null;
-    const idsCategorias = extraerIdsCategorias(req.body.categorias);
-    if (idsCategorias !== null && idsCategorias.length > 0) {
-      categoriasEncontradas = await categoria.findAll({
-        where: { id: idsCategorias },
-      });
-      if (categoriasEncontradas.length !== idsCategorias.length) {
-        return res.status(400).json({
-          mensaje: "Una o más categorías especificadas no existen.",
-        });
-      }
-    }
-
-    const data = await sequelize.transaction(async (transaction) => {
-      const nuevo = await producto.create(
-        {
-          titulo: req.body.titulo.trim(),
-          descripcion: req.body.descripcion.trim(),
-          precio: req.body.precio,
-          archivoid,
-        },
-        { transaction },
-      );
-      if (categoriasEncontradas !== null) {
-        await nuevo.setCategorias(categoriasEncontradas, { transaction });
-      }
-      return nuevo;
+    const data = await producto.create({
+      titulo: req.body.titulo.trim(),
+      descripcion: req.body.descripcion.trim(),
+      precio: req.body.precio,
+      archivoid,
     });
-   
+
     await req.bitacora("producto.crear", data.id);
     res.status(201).json(data);
   } catch (error) {
@@ -143,23 +106,6 @@ self.update = async function (req, res, next) {
       }
     }
 
-    let categoriasEncontradas = null;
-    const idsCategorias = extraerIdsCategorias(req.body.categorias);
-    if (idsCategorias !== null) {
-      if (idsCategorias.length > 0) {
-        categoriasEncontradas = await categoria.findAll({
-          where: { id: idsCategorias },
-        });
-        if (categoriasEncontradas.length !== idsCategorias.length) {
-          return res.status(400).json({
-            mensaje: "Una o más categorías especificadas no existen.",
-          });
-        }
-      } else {
-        categoriasEncontradas = [];
-      }
-    }
-
     const camposActualizar = {
       titulo: req.body.titulo.trim(),
       descripcion: req.body.descripcion.trim(),
@@ -169,12 +115,7 @@ self.update = async function (req, res, next) {
       camposActualizar.archivoid = archivoid;
     }
 
-    await sequelize.transaction(async (transaction) => {
-      await producto.update(camposActualizar, { where: { id }, transaction });
-      if (categoriasEncontradas !== null) {
-        await item.setCategorias(categoriasEncontradas, { transaction });
-      }
-    });
+    await producto.update(camposActualizar, { where: { id } });
     await req.bitacora("producto.editar", id);
     res.status(204).send();
   } catch (error) {

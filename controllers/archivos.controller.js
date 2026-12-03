@@ -1,187 +1,170 @@
-const { archivo: FileModel } = require("../models");
+const { archivo } = require("../models");
 const fs = require("fs");
 const path = require("path");
 
-const UPLOADS_DIRECTORY = path.resolve("uploads");
-const fileController = {};
+const UPLOADS_DIR = path.resolve("uploads");
+const self = {};
 
-const resolveUploadFilePath = (fileName) => {
-  if (!fileName) {
-    return null;
-  }
-
-  const safeFileName = path.basename(fileName);
-  const resolvedFilePath = path.resolve(UPLOADS_DIRECTORY, safeFileName);
-  const isInsideUploadsDirectory = resolvedFilePath.startsWith(
-    `${UPLOADS_DIRECTORY}${path.sep}`
-  );
-
-  return isInsideUploadsDirectory ? resolvedFilePath : null;
+const obtenerRutaArchivo = (nombreArchivo) => {
+  if (!nombreArchivo) return null;
+  const nombreSeguro = path.basename(nombreArchivo);
+  const rutaResuelta = path.resolve(UPLOADS_DIR, nombreSeguro);
+  return rutaResuelta.startsWith(`${UPLOADS_DIR}${path.sep}`)
+    ? rutaResuelta
+    : null;
 };
 
-const removeFile = (filePath) => {
-  if (filePath && fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
+const eliminarArchivo = (rutaArchivo) => {
+  if (rutaArchivo && fs.existsSync(rutaArchivo)) {
+    fs.unlinkSync(rutaArchivo);
   }
 };
 
-fileController.getAll = async function (req, res, next) {
+self.getAll = async function (req, res, next) {
   try {
-    const fileRecords = await FileModel.findAll({
+    const data = await archivo.findAll({
       attributes: [["id", "archivoId"], "mime", "indb", "nombre", "size"],
     });
-    res.status(200).json(fileRecords);
+    res.status(200).json(data);
   } catch (error) {
     next(error);
   }
 };
 
-fileController.getDetalle = async function (req, res, next) {
+self.getDetalle = async function (req, res, next) {
   try {
-    const fileRecord = await FileModel.findByPk(req.params.id, {
+    const data = await archivo.findByPk(req.params.id, {
       attributes: [["id", "archivoId"], "mime", "indb", "nombre", "size"],
     });
-    if (fileRecord) {
-      return res.status(200).json(fileRecord);
-    }
+    if (data) return res.status(200).json(data);
     res.status(404).send();
   } catch (error) {
     next(error);
   }
 };
 
-fileController.get = async function (req, res, next) {
+self.get = async function (req, res, next) {
   try {
-    const fileRecord = await FileModel.findByPk(req.params.id);
-    if (!fileRecord) {
-      return res.status(404).send();
-    }
+    const data = await archivo.findByPk(req.params.id);
+    if (!data) return res.status(404).send();
 
-    let fileContent = fileRecord.datos;
-    if (!fileRecord.indb) {
-      const storedFilePath = resolveUploadFilePath(fileRecord.nombre);
-      if (!storedFilePath || !fs.existsSync(storedFilePath)) {
+    let imagen = data.datos;
+    if (!data.indb) {
+      const rutaArchivo = obtenerRutaArchivo(data.nombre);
+      if (!rutaArchivo || !fs.existsSync(rutaArchivo)) {
         return res.status(404).send();
       }
-      fileContent = fs.readFileSync(storedFilePath);
+      imagen = fs.readFileSync(rutaArchivo);
     }
 
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Disposition", "inline");
-    res.status(200).contentType(fileRecord.mime).send(fileContent);
+    res.status(200).contentType(data.mime).send(imagen);
   } catch (error) {
     next(error);
   }
 };
 
-fileController.create = async function (req, res, next) {
+self.create = async function (req, res, next) {
   try {
     if (!req.file) {
-      return res.status(400).json({ message: "File is required." });
+      return res.status(400).json({ mensaje: "El archivo es obligatorio." });
     }
 
-    let fileBinaryData = null;
-    let isStoredInDatabase = false;
+    let binario = null;
+    let indb = false;
 
     if (process.env.FILES_IN_BD === "true") {
-      const uploadedFilePath = resolveUploadFilePath(req.file.filename);
-      fileBinaryData = fs.readFileSync(uploadedFilePath);
-      removeFile(uploadedFilePath);
-      isStoredInDatabase = true;
+      const rutaSubida = obtenerRutaArchivo(req.file.filename);
+      binario = fs.readFileSync(rutaSubida);
+      eliminarArchivo(rutaSubida);
+      indb = true;
     }
 
-    const createdFile = await FileModel.create({
+    const data = await archivo.create({
       mime: req.file.mimetype,
-      indb: isStoredInDatabase,
+      indb,
       nombre: req.file.filename,
       size: req.file.size,
-      datos: fileBinaryData,
+      datos: binario,
     });
 
-    await req.bitacora("archivos.crear", createdFile.id);
+    await req.bitacora("archivos.crear", data.id);
     res.status(201).json({
-      id: createdFile.id,
+      id: data.id,
       mime: req.file.mimetype,
-      indb: isStoredInDatabase,
+      indb,
       nombre: req.file.filename,
     });
   } catch (error) {
-    removeFile(req.file?.path);
+    eliminarArchivo(req.file?.path);
     next(error);
   }
 };
 
-fileController.update = async function (req, res, next) {
+self.update = async function (req, res, next) {
   try {
     if (!req.file) {
-      return res.status(400).json({ message: "File is required." });
+      return res.status(400).json({ mensaje: "El archivo es obligatorio." });
     }
 
-    const fileId = req.params.id;
-    const existingFileRecord = await FileModel.findByPk(fileId);
-    const uploadedFilePath = resolveUploadFilePath(req.file.filename);
+    const id = req.params.id;
+    const imagen = await archivo.findByPk(id);
+    const rutaSubida = obtenerRutaArchivo(req.file.filename);
 
-    if (!existingFileRecord) {
-      removeFile(uploadedFilePath);
+    if (!imagen) {
+      eliminarArchivo(rutaSubida);
       return res.status(404).send();
     }
 
-    let fileBinaryData = null;
-    let isStoredInDatabase = false;
+    let binario = null;
+    let indb = false;
 
     if (process.env.FILES_IN_BD === "true") {
-      fileBinaryData = fs.readFileSync(uploadedFilePath);
-      removeFile(uploadedFilePath);
-      isStoredInDatabase = true;
+      binario = fs.readFileSync(rutaSubida);
+      eliminarArchivo(rutaSubida);
+      indb = true;
     }
 
-    const [updatedRowsCount] = await FileModel.update(
+    const data = await archivo.update(
       {
         mime: req.file.mimetype,
-        indb: isStoredInDatabase,
+        indb,
         nombre: req.file.filename,
         size: req.file.size,
-        datos: fileBinaryData,
+        datos: binario,
       },
-      { where: { id: fileId } }
+      { where: { id } },
     );
 
-    if (updatedRowsCount === 0) {
-      removeFile(uploadedFilePath);
+    if (data[0] === 0) {
+      eliminarArchivo(rutaSubida);
       return res.status(404).send();
     }
 
-    await req.bitacora("archivos.editar", fileId);
-    if (!existingFileRecord.indb) {
-      const previousFilePath = resolveUploadFilePath(existingFileRecord.nombre);
-      removeFile(previousFilePath);
+    await req.bitacora("archivos.editar", id);
+    if (!imagen.indb) {
+      eliminarArchivo(obtenerRutaArchivo(imagen.nombre));
     }
 
     res.status(204).send();
   } catch (error) {
-    removeFile(req.file?.path);
+    eliminarArchivo(req.file?.path);
     next(error);
   }
 };
 
-fileController.delete = async function (req, res, next) {
+self.delete = async function (req, res, next) {
   try {
-    const fileId = req.params.id;
-    const existingFileRecord = await FileModel.findByPk(fileId);
+    const id = req.params.id;
+    const imagen = await archivo.findByPk(id);
+    if (!imagen) return res.status(404).send();
 
-    if (!existingFileRecord) {
-      return res.status(404).send();
-    }
-
-    const deletedRowsCount = await FileModel.destroy({
-      where: { id: fileId },
-    });
-
-    if (deletedRowsCount === 1) {
-      await req.bitacora("archivos.eliminar", fileId);
-      if (!existingFileRecord.indb) {
-        const storedFilePath = resolveUploadFilePath(existingFileRecord.nombre);
-        removeFile(storedFilePath);
+    const data = await archivo.destroy({ where: { id } });
+    if (data === 1) {
+      await req.bitacora("archivos.eliminar", id);
+      if (!imagen.indb) {
+        eliminarArchivo(obtenerRutaArchivo(imagen.nombre));
       }
       return res.status(204).send();
     }
@@ -192,4 +175,4 @@ fileController.delete = async function (req, res, next) {
   }
 };
 
-module.exports = fileController;
+module.exports = self;

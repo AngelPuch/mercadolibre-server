@@ -36,7 +36,7 @@ describe("errorhandler.middleware (tabla de decisión y resiliencia — B9)", ()
     expect(res.statusCode).toBe(400);
     expect(res.body).toEqual({
       status: 400,
-      message: "The request body does not contain valid JSON.",
+      mensaje: "El cuerpo de la solicitud no contiene un JSON válido.",
     });
   });
 
@@ -46,7 +46,7 @@ describe("errorhandler.middleware (tabla de decisión y resiliencia — B9)", ()
     errorHandler(new multer.MulterError("LIMIT_FILE_SIZE"), createMockReq(), res, jest.fn());
 
     expect(res.statusCode).toBe(413);
-    expect(res.body.message).toMatch(/2 MB/i);
+    expect(res.body.mensaje).toMatch(/2 MB/i);
   });
 
   it("responde 429 genérico y registra req.ip en el log de errores", () => {
