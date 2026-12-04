@@ -58,6 +58,28 @@ describe("productos.validator (valores a la frontera)", () => {
 
     expect(res.statusCode).toBe(400);
   });
+
+  it.each([
+    { archivoid: 3 },
+    { archivoId: 3 },
+    { archivoid: null },
+    { archivoId: null },
+  ])("acepta archivoid/archivoId válido u opcional (%p)", async (campo) => {
+    const { completed } = await validarProducto({ ...PRODUCTO_BASE, ...campo });
+
+    expect(completed).toBe(true);
+  });
+
+  it.each([
+    { archivoid: 0 },
+    { archivoId: 0 },
+    { archivoId: -2 },
+    { archivoId: "abc" },
+  ])("rechaza con 400 un archivoid/archivoId inválido (%p)", async (campo) => {
+    const { res } = await validarProducto({ ...PRODUCTO_BASE, ...campo });
+
+    expect(res.statusCode).toBe(400);
+  });
 });
 
 describe("rateLimit.middleware (transición de estados y fronteras)", () => {

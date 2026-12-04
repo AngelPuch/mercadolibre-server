@@ -2,6 +2,13 @@ const { producto, categoria, archivo, Sequelize } = require("../models");
 const Op = Sequelize.Op;
 const self = {};
 
+const obtenerArchivoIdDeBody = (body) => {
+  const raw = body.archivoid !== undefined ? body.archivoid : body.archivoId;
+  if (raw === undefined) return { proporcionado: false, valor: null };
+  if (raw === null || raw === "") return { proporcionado: true, valor: null };
+  return { proporcionado: true, valor: Number(raw) };
+};
+
 self.getAll = async function (req, res, next) {
   try {
     const { s } = req.query;
@@ -56,12 +63,7 @@ self.get = async function (req, res, next) {
 
 self.create = async function (req, res, next) {
   try {
-    const archivoid =
-      req.body.archivoid !== undefined &&
-      req.body.archivoid !== null &&
-      req.body.archivoid !== ""
-        ? Number(req.body.archivoid)
-        : null;
+    const { valor: archivoid } = obtenerArchivoIdDeBody(req.body);
     if (archivoid !== null) {
       const archivoExistente = await archivo.findByPk(archivoid);
       if (!archivoExistente) {
@@ -91,12 +93,7 @@ self.update = async function (req, res, next) {
     const item = await producto.findByPk(id);
     if (!item) return res.status(404).send();
 
-    const archivoid =
-      req.body.archivoid !== undefined &&
-      req.body.archivoid !== null &&
-      req.body.archivoid !== ""
-        ? Number(req.body.archivoid)
-        : null;
+    const { proporcionado, valor: archivoid } = obtenerArchivoIdDeBody(req.body);
     if (archivoid !== null) {
       const archivoExistente = await archivo.findByPk(archivoid);
       if (!archivoExistente) {
@@ -111,7 +108,7 @@ self.update = async function (req, res, next) {
       descripcion: req.body.descripcion.trim(),
       precio: req.body.precio,
     };
-    if (req.body.archivoid !== undefined) {
+    if (proporcionado) {
       camposActualizar.archivoid = archivoid;
     }
 
