@@ -16,6 +16,13 @@ const idParamValidator = [
     .toInt(),
 ];
 
+const esArchivoIdValido = (val) =>
+  val === "" ||
+  (typeof val !== "boolean" &&
+    !Array.isArray(val) &&
+    Number.isInteger(Number(val)) &&
+    Number(val) >= 1);
+
 const productoValidator = [
   body("titulo", "El campo titulo es obligatorio.")
     .isString()
@@ -46,15 +53,12 @@ const productoValidator = [
     .withMessage("El campo precio debe ser un número positivo mayor a 0."),
   body("archivoid")
     .optional({ values: "null" })
-    .custom(
-      (val) =>
-        val === "" ||
-        (typeof val !== "boolean" &&
-          !Array.isArray(val) &&
-          Number.isInteger(Number(val)) &&
-          Number(val) >= 1),
-    )
+    .custom(esArchivoIdValido)
     .withMessage("El campo archivoid debe ser un entero positivo."),
+  body("archivoId")
+    .optional({ values: "null" })
+    .custom(esArchivoIdValido)
+    .withMessage("El campo archivoId debe ser un entero positivo."),
   body("categorias")
     .optional({ values: "null" })
     .isArray()
